@@ -1,0 +1,1116 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Calculadora de Costo Unitario por Pieza</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Fuente Inter de Google Fonts -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    
+    <script>
+        tailwind.config = {
+            darkMode: 'class',
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Inter', 'sans-serif'],
+                    },
+                }
+            }
+        }
+    </script>
+    <style>
+        /* Estilos personalizados mínimos para transiciones suaves y barras de desplazamiento */
+        body {
+            font-family: 'Inter', sans-serif;
+            -webkit-tap-highlight-color: transparent;
+        }
+        .fade-in {
+            animation: fadeIn 0.25s ease-out forwards;
+        }
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(6px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+        /* Ocultar flechas en inputs numéricos para diseño más limpio */
+        input[type=number]::-webkit-inner-spin-button, 
+        input[type=number]::-webkit-outer-spin-button { 
+            -webkit-appearance: none; 
+            margin: 0; 
+        }
+        input[type=number] {
+            -moz-appearance: textfield;
+        }
+    </style>
+</head>
+<body class="bg-slate-50 dark:bg-slate-950 text-slate-800 dark:text-slate-100 antialiased min-h-screen flex flex-col selection:bg-emerald-500 selection:text-white transition-colors duration-200">
+
+    <!-- Notificación Toast Flotante (Reemplazo moderno de alert) -->
+    <div id="toast-container" class="fixed bottom-5 right-5 z-50 flex flex-col gap-2 pointer-events-none max-w-xs w-full px-4 sm:px-0"></div>
+
+    <!-- Barra Superior / Header -->
+    <header class="bg-white dark:bg-slate-900 border-b border-slate-200 dark:border-slate-800 sticky top-0 z-30 shadow-xs transition-colors duration-200">
+        <div class="max-w-6xl mx-auto px-4 sm:px-6 py-3.5 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+            <!-- Logo y Título -->
+            <div class="flex items-center gap-3">
+                <div class="w-10 h-10 rounded-xl bg-emerald-600 text-white flex items-center justify-center shadow-sm shrink-0">
+                    <svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M9 7h6m0 10v-3m-3 3h.01M9 17h.01M9 14h.01M12 14h.01M15 11h.01M12 11h.01M9 11h.01M7 21h10a2 2 0 002-2V5a2 2 0 00-2-2H7a2 2 0 00-2 2v14a2 2 0 002 2z"></path>
+                    </svg>
+                </div>
+                <div>
+                    <h1 class="text-lg sm:text-xl font-bold text-slate-900 dark:text-white leading-tight">Costos por Pieza</h1>
+                    <p class="text-xs text-slate-500 dark:text-slate-400">Calculadora de rendimiento de materiales</p>
+                </div>
+            </div>
+
+            <!-- Controles de Moneda, Tasa de Cambio y Tema -->
+            <div class="flex flex-wrap items-center justify-between sm:justify-end gap-2 sm:gap-3 bg-slate-100 dark:bg-slate-800/90 p-1.5 rounded-xl border border-slate-200/80 dark:border-slate-700/80">
+                <!-- Input Tasa Bs/$ -->
+                <div class="flex items-center gap-1.5 px-2.5 py-1 bg-white dark:bg-slate-900 rounded-lg border border-slate-200 dark:border-slate-700 shadow-2xs">
+                    <span class="text-xs font-semibold text-slate-500 dark:text-slate-400 whitespace-nowrap">Tasa: 1$ =</span>
+                    <input 
+                        type="number" 
+                        id="exchange-rate-input" 
+                        step="0.01" 
+                        min="0.01"
+                        class="w-16 sm:w-20 text-xs sm:text-sm font-bold bg-transparent text-slate-800 dark:text-slate-100 focus:outline-none focus:text-emerald-600 dark:focus:text-emerald-400 text-right"
+                        aria-label="Tasa de cambio en Bolívares por Dólar"
+                    >
+                    <span class="text-xs font-semibold text-slate-500 dark:text-slate-400">Bs.</span>
+                </div>
+
+                <!-- Botón Selector de Moneda -->
+                <div class="flex items-center bg-slate-200/70 dark:bg-slate-950/70 p-0.5 rounded-lg" role="group" aria-label="Selector de moneda">
+                    <button 
+                        type="button" 
+                        id="btn-currency-usd" 
+                        onclick="setCurrency('USD')"
+                        class="px-3 py-1.5 rounded-md text-xs sm:text-sm font-bold transition-all cursor-pointer bg-white dark:bg-slate-800 text-emerald-700 dark:text-emerald-400 shadow-xs"
+                    >
+                        USD ($)
+                    </button>
+                    <button 
+                        type="button" 
+                        id="btn-currency-ves" 
+                        onclick="setCurrency('VES')"
+                        class="px-3 py-1.5 rounded-md text-xs sm:text-sm font-bold transition-all cursor-pointer text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white"
+                    >
+                        Bs. (VES)
+                    </button>
+                </div>
+
+                <!-- Botón Modo Oscuro / Claro -->
+                <button 
+                    type="button" 
+                    id="btn-theme-toggle"
+                    onclick="toggleTheme()"
+                    title="Cambiar tema claro / oscuro"
+                    aria-label="Cambiar entre modo claro y oscuro"
+                    class="p-2 rounded-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-amber-400 hover:bg-slate-50 dark:hover:bg-slate-800 transition-colors cursor-pointer shadow-2xs"
+                >
+                    <!-- Icono Sol (visible en modo oscuro) -->
+                    <svg class="w-4 h-4 hidden dark:block" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M12 3v1m0 16v1m9-9h-1M4 12H3m15.364 6.364l-.707-.707M6.343 6.343l-.707-.707m12.728 0l-.707.707M6.343 17.657l-.707.707M16 12a4 4 0 11-8 0 4 4 0 018 0z"></path>
+                    </svg>
+                    <!-- Icono Luna (visible en modo claro) -->
+                    <svg class="w-4 h-4 block dark:hidden" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M20.354 15.354A9 9 0 018.646 3.646 9.003 9.003 0 0012 21a9.003 9.003 0 008.354-5.646z"></path>
+                    </svg>
+                </button>
+            </div>
+        </div>
+    </header>
+
+    <!-- Contenido Principal -->
+    <main class="flex-1 max-w-6xl w-full mx-auto px-4 sm:px-6 py-6 sm:py-8">
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 sm:gap-8 items-start">
+            
+            <!-- COLUMNA IZQUIERDA (7 cols): Formulario de Materiales y Lista -->
+            <div class="lg:col-span-7 flex flex-col gap-6">
+                
+                <!-- Tarjeta: Agregar Nuevo Material -->
+                <section class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200/90 dark:border-slate-800 shadow-xs p-5 sm:p-6 transition-colors duration-200">
+                    <div class="flex items-center justify-between mb-4">
+                        <h2 class="text-base sm:text-lg font-bold text-slate-900 dark:text-white flex items-center gap-2">
+                            <span class="w-2 h-2 rounded-full bg-emerald-500"></span>
+                            Agregar Material o Insumo
+                        </h2>
+                        <span id="form-currency-badge" class="text-xs font-semibold px-2.5 py-1 rounded-full bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-400 border border-emerald-200 dark:border-emerald-800/60">
+                            Precios en Dólares ($)
+                        </span>
+                    </div>
+
+                    <form id="material-form" class="space-y-4" novalidate>
+                        <!-- Nombre del material -->
+                        <div>
+                            <label for="mat-name" class="block text-xs font-semibold text-slate-700 dark:text-slate-300 uppercase tracking-wider mb-1.5">
+                                Nombre del material
+                            </label>
+                            <input 
+                                type="text" 
+                                id="mat-name" 
+                                placeholder="Ej. Tabla de madera MDF, Bote de pintura, Lija..." 
+                                required
+                                class="w-full px-3.5 py-2.5 rounded-xl bg-white dark:bg-slate-950 border border-slate-300 dark:border-slate-700 text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500 transition-all"
+                            >
+                        </div>
+
+                        <!-- Grid: Precio y Rendimiento -->
+                        <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                            <!-- Precio del material -->
+                            <div>
+                                <label for="mat-price" class="block text-xs font-semibold text-slate-700 dark:text-slate-300 uppercase tracking-wider mb-1.5">
+                                    Costo del material completo
+                                </label>
+                                <div class="relative">
+                                    <span id="input-price-symbol" class="absolute inset-y-0 left-0 pl-3.5 flex items-center text-slate-500 dark:text-slate-400 font-bold text-sm pointer-events-none">
+                                        $
+                                    </span>
+                                    <input 
+                                        type="number" 
+                                        id="mat-price" 
+                                        step="0.01" 
+                                        min="0.01" 
+                                        placeholder="0.00" 
+                                        required
+                                        class="w-full pl-9 pr-3.5 py-2.5 rounded-xl bg-white dark:bg-slate-950 border border-slate-300 dark:border-slate-700 text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500 font-semibold text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500 transition-all"
+                                    >
+                                </div>
+                                <p id="input-price-conversion" class="text-[11px] text-slate-400 dark:text-slate-500 mt-1 h-4">
+                                    Equivale a Bs. 0,00
+                                </p>
+                            </div>
+
+                            <!-- Cantidad de piezas que rinde -->
+                            <div>
+                                <label for="mat-yield" class="block text-xs font-semibold text-slate-700 dark:text-slate-300 uppercase tracking-wider mb-1.5">
+                                    ¿Cuántas piezas salen de él?
+                                </label>
+                                <div class="relative">
+                                    <input 
+                                        type="number" 
+                                        id="mat-yield" 
+                                        step="1" 
+                                        min="1" 
+                                        placeholder="Ej. 40" 
+                                        required
+                                        class="w-full pl-3.5 pr-16 py-2.5 rounded-xl bg-white dark:bg-slate-950 border border-slate-300 dark:border-slate-700 text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500 font-semibold text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500 transition-all"
+                                    >
+                                    <span class="absolute inset-y-0 right-0 pr-3.5 flex items-center text-slate-400 dark:text-slate-500 text-xs font-medium pointer-events-none">
+                                        piezas
+                                    </span>
+                                </div>
+                                <p id="input-unit-preview" class="text-[11px] text-emerald-600 dark:text-emerald-400 font-medium mt-1 h-4">
+                                    Costo por pieza: $0.00
+                                </p>
+                            </div>
+                        </div>
+
+                        <!-- Botón Submit -->
+                        <div class="pt-1">
+                            <button 
+                                type="submit" 
+                                class="w-full bg-slate-900 hover:bg-slate-800 dark:bg-emerald-600 dark:hover:bg-emerald-500 active:scale-[0.99] text-white font-semibold py-3 px-4 rounded-xl shadow-xs transition-all flex items-center justify-center gap-2 cursor-pointer text-sm"
+                            >
+                                <svg class="w-5 h-5 text-emerald-400 dark:text-white" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+                                    <path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4"></path>
+                                </svg>
+                                Añadir a la fórmula de la pieza
+                            </button>
+                        </div>
+                    </form>
+                </section>
+
+                <!-- Lista de Materiales Agregados -->
+                <section class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200/90 dark:border-slate-800 shadow-xs p-5 sm:p-6 transition-colors duration-200">
+                    <div class="flex flex-wrap items-center justify-between gap-2 mb-4 pb-3 border-b border-slate-100 dark:border-slate-800">
+                        <div>
+                            <h2 class="text-base sm:text-lg font-bold text-slate-900 dark:text-white">
+                                Materiales de la Pieza <span id="materials-count-badge" class="ml-1 text-xs font-bold bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 px-2 py-0.5 rounded-full">0</span>
+                            </h2>
+                            <p class="text-xs text-slate-500 dark:text-slate-400">Desglose proporcional para fabricar 1 unidad</p>
+                        </div>
+
+                        <!-- Acciones Rápidas -->
+                        <div class="flex items-center gap-2">
+                            <button 
+                                type="button" 
+                                onclick="loadSampleData()"
+                                class="text-xs font-semibold text-emerald-700 dark:text-emerald-400 bg-emerald-50 dark:bg-emerald-950/60 hover:bg-emerald-100 dark:hover:bg-emerald-900/60 px-3 py-1.5 rounded-lg transition-colors cursor-pointer"
+                            >
+                                Cargar ejemplo
+                            </button>
+                            <button 
+                                type="button" 
+                                id="btn-clear-all"
+                                onclick="handleClearAll()"
+                                class="text-xs font-semibold text-rose-600 dark:text-rose-400 bg-rose-50 dark:bg-rose-950/60 hover:bg-rose-100 dark:hover:bg-rose-900/60 px-3 py-1.5 rounded-lg transition-colors cursor-pointer hidden"
+                            >
+                                Limpiar lista
+                            </button>
+                        </div>
+                    </div>
+
+                    <!-- Contenedor Dinámico de Tarjetas de Materiales -->
+                    <div id="materials-list" class="space-y-3">
+                        <!-- Estado vacío inicial -->
+                    </div>
+                </section>
+            </div>
+
+            <!-- COLUMNA DERECHA (5 cols): Resumen de Costo Mínimo y Simulador -->
+            <div class="lg:col-span-5 flex flex-col gap-6 lg:sticky lg:top-24">
+                
+                <!-- Tarjeta Principal: Costo Mínimo / Unitario -->
+                <section class="bg-slate-900 dark:border dark:border-slate-800 text-white rounded-2xl shadow-lg p-6 relative overflow-hidden">
+                    <!-- Decoración visual sutil -->
+                    <div class="absolute -right-10 -top-10 w-40 h-40 bg-emerald-500/10 rounded-full blur-2xl pointer-events-none"></div>
+
+                    <div class="flex items-center justify-between gap-2 mb-2">
+                        <span class="text-xs font-bold uppercase tracking-wider text-emerald-400">
+                            Costo Mínimo por Pieza
+                        </span>
+                        <span class="text-[11px] bg-white/10 text-slate-300 px-2.5 py-0.5 rounded-full">
+                            1 Unidad
+                        </span>
+                    </div>
+
+                    <!-- Precio Principal -->
+                    <div class="my-2">
+                        <div id="total-unit-primary" class="text-3xl sm:text-4xl font-extrabold tracking-tight text-white">
+                            $0.00
+                        </div>
+                        <div id="total-unit-secondary" class="text-sm font-medium text-slate-400 mt-1">
+                            Equivalente: Bs. 0,00
+                        </div>
+                    </div>
+
+                    <p class="text-xs text-slate-400 leading-relaxed mt-3 pt-3 border-t border-slate-800">
+                        Este es el costo base exacto de los materiales consumidos para producir <strong class="text-slate-200">una sola pieza</strong> (sumando la fracción de cada insumo).
+                    </p>
+
+                    <!-- Indicadores Secundarios: Inversión Inicial y Cuello de Botella -->
+                    <div class="grid grid-cols-2 gap-3 mt-4">
+                        <div class="bg-slate-800/80 rounded-xl p-3 border border-slate-700/60">
+                            <span class="block text-[11px] text-slate-400">Compra de materiales</span>
+                            <span id="total-initial-investment" class="block text-sm sm:text-base font-bold text-white mt-0.5">
+                                $0.00
+                            </span>
+                            <span class="block text-[10px] text-slate-400 mt-0.5">Inversión total inicial</span>
+                        </div>
+
+                        <div class="bg-slate-800/80 rounded-xl p-3 border border-slate-700/60">
+                            <span class="block text-[11px] text-slate-400">Lote mínimo garantizado</span>
+                            <span id="bottleneck-pieces" class="block text-sm sm:text-base font-bold text-amber-400 mt-0.5">
+                                0 piezas
+                            </span>
+                            <span id="bottleneck-name" class="block text-[10px] text-slate-400 mt-0.5 truncate">
+                                Sin materiales aún
+                            </span>
+                        </div>
+                    </div>
+
+                    <!-- Explicación del Cuello de Botella -->
+                    <div id="bottleneck-insight" class="hidden mt-3 bg-amber-500/10 border border-amber-500/20 rounded-xl p-3 text-xs text-amber-200 leading-relaxed">
+                    </div>
+
+                    <!-- Botón Copiar Resumen -->
+                    <button 
+                        type="button" 
+                        onclick="copySummaryToClipboard()"
+                        class="mt-5 w-full bg-emerald-600 hover:bg-emerald-500 active:scale-[0.99] text-white font-semibold py-2.5 px-4 rounded-xl transition-all flex items-center justify-center gap-2 text-xs sm:text-sm cursor-pointer shadow-sm"
+                    >
+                        <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M8 5H6a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2v-1M8 5a2 2 0 002 2h2a2 2 0 002-2M8 5a2 2 0 012-2h2a2 2 0 012 2m0 0h2a2 2 0 012 2v3m2 4H10m0 0l3-3m-3 3l3 3"></path>
+                        </svg>
+                        Copiar presupuesto detallado
+                    </button>
+                </section>
+
+                <!-- Tarjeta: Simulador de Precio de Venta y Lotes -->
+                <section class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200/90 dark:border-slate-800 shadow-xs p-5 sm:p-6 transition-colors duration-200">
+                    <h3 class="text-sm sm:text-base font-bold text-slate-900 dark:text-white mb-4 flex items-center justify-between">
+                        <span>Simulador de Venta y Lotes</span>
+                        <span class="text-[11px] font-medium text-slate-400 dark:text-slate-500">Opcional</span>
+                    </h3>
+
+                    <div class="space-y-4">
+                        <!-- Control de Margen de Ganancia -->
+                        <div>
+                            <div class="flex justify-between items-center mb-1.5">
+                                <label for="profit-margin-range" class="text-xs font-semibold text-slate-700 dark:text-slate-300">
+                                    Margen de ganancia deseado
+                                </label>
+                                <span id="profit-margin-label" class="text-xs font-bold text-emerald-700 dark:text-emerald-400 bg-emerald-50 dark:bg-emerald-950/60 px-2 py-0.5 rounded-md">
+                                    50%
+                                </span>
+                            </div>
+                            <input 
+                                type="range" 
+                                id="profit-margin-range" 
+                                min="0" 
+                                max="300" 
+                                step="5" 
+                                value="50"
+                                class="w-full accent-emerald-600 cursor-pointer h-2 bg-slate-200 dark:bg-slate-800 rounded-lg"
+                            >
+                            <div class="flex justify-between text-[10px] text-slate-400 dark:text-slate-500 mt-1">
+                                <span>0% (Al costo)</span>
+                                <span>100% (Doble)</span>
+                                <span>300%</span>
+                            </div>
+                        </div>
+
+                        <!-- Precio Sugerido por Unidad -->
+                        <div class="bg-slate-50 dark:bg-slate-950/70 rounded-xl p-3.5 border border-slate-200/70 dark:border-slate-800 flex items-center justify-between">
+                            <div>
+                                <span class="block text-xs text-slate-500 dark:text-slate-400">Precio de venta sugerido (1 pza)</span>
+                                <span id="suggested-price-secondary" class="block text-[11px] text-slate-400 dark:text-slate-500 mt-0.5">Bs. 0,00</span>
+                            </div>
+                            <div class="text-right">
+                                <span id="suggested-price-primary" class="block text-lg font-extrabold text-emerald-700 dark:text-emerald-400">$0.00</span>
+                                <span id="unit-profit-badge" class="block text-[11px] font-semibold text-emerald-600 dark:text-emerald-400">Ganancia: $0.00</span>
+                            </div>
+                        </div>
+
+                        <!-- Cotizador por Cantidad de Piezas (Lote) -->
+                        <div class="pt-3 border-t border-slate-100 dark:border-slate-800">
+                            <div class="flex items-center justify-between gap-3 mb-2">
+                                <label for="batch-qty-input" class="text-xs font-semibold text-slate-700 dark:text-slate-300">
+                                    Calcular costo para un pedido de:
+                                </label>
+                                <div class="flex items-center gap-1.5">
+                                    <input 
+                                        type="number" 
+                                        id="batch-qty-input" 
+                                        min="1" 
+                                        value="10"
+                                        class="w-20 px-2.5 py-1.5 text-right text-sm font-bold text-slate-900 dark:text-slate-100 bg-white dark:bg-slate-950 border border-slate-300 dark:border-slate-700 rounded-lg focus:outline-none focus:border-emerald-500"
+                                    >
+                                    <span class="text-xs text-slate-500 dark:text-slate-400 font-medium">piezas</span>
+                                </div>
+                            </div>
+
+                            <div class="grid grid-cols-2 gap-2.5 mt-2">
+                                <div class="bg-slate-50 dark:bg-slate-950/70 p-2.5 rounded-xl border border-slate-200/60 dark:border-slate-800">
+                                    <span class="block text-[11px] text-slate-500 dark:text-slate-400">Costo materiales lote</span>
+                                    <span id="batch-cost-primary" class="block text-sm font-bold text-slate-800 dark:text-slate-100 mt-0.5">$0.00</span>
+                                    <span id="batch-cost-secondary" class="block text-[10px] text-slate-400 dark:text-slate-500">Bs. 0,00</span>
+                                </div>
+                                <div class="bg-emerald-50/60 dark:bg-emerald-950/30 p-2.5 rounded-xl border border-emerald-200/60 dark:border-emerald-800/50">
+                                    <span class="block text-[11px] text-emerald-800 dark:text-emerald-300">Venta total del lote</span>
+                                    <span id="batch-revenue-primary" class="block text-sm font-bold text-emerald-700 dark:text-emerald-400 mt-0.5">$0.00</span>
+                                    <span id="batch-revenue-secondary" class="block text-[10px] text-emerald-600/80 dark:text-emerald-400/80">Bs. 0,00</span>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </section>
+
+            </div>
+        </div>
+    </main>
+
+    <!-- Footer discreto -->
+    <footer class="border-t border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 py-4 mt-8 transition-colors duration-200">
+        <div class="max-w-6xl mx-auto px-4 sm:px-6 flex flex-col sm:flex-row items-center justify-between gap-2 text-xs text-slate-400 dark:text-slate-500">
+            <p>Guardado automático activo en este navegador (<code class="bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 px-1.5 py-0.5 rounded">localStorage</code>).</p>
+            <p>Cálculo proporcional: <code class="bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 px-1.5 py-0.5 rounded">Costo Unitario = ∑ (Precio ÷ Rendimiento)</code></p>
+        </div>
+    </footer>
+
+    <!-- Lógica de la Aplicación -->
+    <script>
+        // ==========================================
+        // 1. ESTADO GLOBAL Y PERSISTENCIA
+        // ==========================================
+        const STORAGE_KEY = 'calculadora_costos_pieza_v1';
+
+        let state = {
+            theme: null,           // 'light' | 'dark'
+            currency: 'USD',       // 'USD' | 'VES'
+            exchangeRate: 50.00,   // Tasa Bs por 1 USD
+            materials: [],         // Array de { id, name, priceUSD, yieldCount }
+            profitMargin: 50,      // Porcentaje de ganancia (%)
+            batchQty: 10,          // Cantidad de piezas para cotizar lote
+            editingId: null        // ID del material que se está editando inline
+        };
+
+        let clearConfirmTimeout = null;
+        let isConfirmingClear = false;
+
+        // Cargar estado guardado al iniciar
+        function loadState() {
+            try {
+                const saved = localStorage.getItem(STORAGE_KEY);
+                if (saved) {
+                    const parsed = JSON.parse(saved);
+                    state = {
+                        ...state,
+                        ...parsed,
+                        editingId: null // Siempre iniciar sin edición activa
+                    };
+                } else {
+                    // Cargar ejemplo inicial por defecto la primera vez para claridad inmediata
+                    state.materials = [
+                        { id: generateId(), name: 'Tabla de madera', priceUSD: 20.00, yieldCount: 40 },
+                        { id: generateId(), name: 'Bote de pintura', priceUSD: 15.00, yieldCount: 100 }
+                    ];
+                }
+
+                // Determinar tema inicial (guardado o preferencia del sistema)
+                if (!state.theme) {
+                    const prefersDark = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches;
+                    state.theme = prefersDark ? 'dark' : 'light';
+                }
+            } catch (err) {
+                console.error('Error cargando datos locales:', err);
+            }
+        }
+
+        function saveState() {
+            try {
+                const toSave = {
+                    theme: state.theme,
+                    currency: state.currency,
+                    exchangeRate: state.exchangeRate,
+                    materials: state.materials,
+                    profitMargin: state.profitMargin,
+                    batchQty: state.batchQty
+                };
+                localStorage.setItem(STORAGE_KEY, JSON.stringify(toSave));
+            } catch (err) {
+                console.error('Error guardando datos locales:', err);
+            }
+        }
+
+        function applyTheme() {
+            if (state.theme === 'dark') {
+                document.documentElement.classList.add('dark');
+            } else {
+                document.documentElement.classList.remove('dark');
+            }
+        }
+
+        function toggleTheme() {
+            state.theme = state.theme === 'dark' ? 'light' : 'dark';
+            applyTheme();
+            saveState();
+            showToast(state.theme === 'dark' ? 'Modo oscuro activado' : 'Modo claro activado', 'info');
+        }
+            } catch (err) {
+                console.error('Error cargando datos locales:', err);
+            }
+        }
+
+        function saveState() {
+            try {
+                const toSave = {
+                    currency: state.currency,
+                    exchangeRate: state.exchangeRate,
+                    materials: state.materials,
+                    profitMargin: state.profitMargin,
+                    batchQty: state.batchQty
+                };
+                localStorage.setItem(STORAGE_KEY, JSON.stringify(toSave));
+            } catch (err) {
+                console.error('Error guardando datos locales:', err);
+            }
+        }
+
+        function generateId() {
+            return 'mat_' + Date.now().toString(36) + Math.random().toString(36).substring(2, 6);
+        }
+
+        // ==========================================
+        // 2. FORMATEO DE MONEDA Y CONVERSIONES
+        // ==========================================
+        function formatUSD(amount) {
+            if (!isFinite(amount) || amount === 0) return '$0.00';
+            // Si el costo por pieza es muy pequeño (ej. $0.004), mostrar hasta 4 decimales para precisión
+            if (Math.abs(amount) < 0.01) {
+                return '$' + amount.toLocaleString('en-US', { minimumFractionDigits: 3, maximumFractionDigits: 4 });
+            }
+            return '$' + amount.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+        }
+
+        function formatVES(amountUSD) {
+            const amountVES = amountUSD * state.exchangeRate;
+            if (!isFinite(amountVES) || amountVES === 0) return 'Bs. 0,00';
+            if (Math.abs(amountVES) < 0.01) {
+                return 'Bs. ' + amountVES.toLocaleString('es-VE', { minimumFractionDigits: 3, maximumFractionDigits: 4 });
+            }
+            return 'Bs. ' + amountVES.toLocaleString('es-VE', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+        }
+
+        function formatPrimary(amountUSD) {
+            return state.currency === 'USD' ? formatUSD(amountUSD) : formatVES(amountUSD);
+        }
+
+        function formatSecondary(amountUSD) {
+            return state.currency === 'USD' ? formatVES(amountUSD) : formatUSD(amountUSD);
+        }
+
+        // ==========================================
+        // 3. NOTIFICACIONES TOAST (SIN ALERT)
+        // ==========================================
+        function showToast(message, type = 'info') {
+            const container = document.getElementById('toast-container');
+            const toast = document.createElement('div');
+            
+            const colors = {
+                success: 'bg-slate-900 text-white border-l-4 border-emerald-500',
+                error: 'bg-slate-900 text-white border-l-4 border-rose-500',
+                info: 'bg-slate-900 text-white border-l-4 border-amber-400'
+            };
+
+            toast.className = `${colors[type] || colors.info} px-4 py-3 rounded-xl shadow-lg text-xs sm:text-sm font-medium pointer-events-auto fade-in flex items-center justify-between gap-3`;
+            toast.innerHTML = `<span>${escapeHTML(message)}</span>`;
+            
+            container.appendChild(toast);
+
+            setTimeout(() => {
+                toast.style.opacity = '0';
+                toast.style.transform = 'translateY(6px)';
+                toast.style.transition = 'all 0.2s ease';
+                setTimeout(() => toast.remove(), 220);
+            }, 3000);
+        }
+
+        function escapeHTML(str) {
+            const div = document.createElement('div');
+            div.textContent = str;
+            return div.innerHTML;
+        }
+
+        // ==========================================
+        // 4. CONTROLADORES DE INTERFAZ Y EVENTOS
+        // ==========================================
+        function setCurrency(newCurrency) {
+            if (state.currency === newCurrency) return;
+            state.currency = newCurrency;
+            state.editingId = null; // Cerrar edición inline al cambiar moneda para evitar confusiones
+            saveState();
+            updateCurrencyUI();
+            updateLiveInputPreview();
+            renderAll();
+            showToast(`Moneda principal cambiada a ${newCurrency === 'USD' ? 'Dólares ($)' : 'Bolívares (Bs.)'}`, 'info');
+        }
+
+        function updateCurrencyUI() {
+            const btnUsd = document.getElementById('btn-currency-usd');
+            const btnVes = document.getElementById('btn-currency-ves');
+            const formBadge = document.getElementById('form-currency-badge');
+            const inputSymbol = document.getElementById('input-price-symbol');
+
+            if (state.currency === 'USD') {
+                btnUsd.className = 'px-3 py-1.5 rounded-md text-xs sm:text-sm font-bold transition-all cursor-pointer bg-white dark:bg-slate-800 text-emerald-700 dark:text-emerald-400 shadow-xs';
+                btnVes.className = 'px-3 py-1.5 rounded-md text-xs sm:text-sm font-bold transition-all cursor-pointer text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white';
+                formBadge.textContent = 'Precios en Dólares ($)';
+                formBadge.className = 'text-xs font-semibold px-2.5 py-1 rounded-full bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-400 border border-emerald-200 dark:border-emerald-800/60';
+                inputSymbol.textContent = '$';
+            } else {
+                btnVes.className = 'px-3 py-1.5 rounded-md text-xs sm:text-sm font-bold transition-all cursor-pointer bg-white dark:bg-slate-800 text-blue-700 dark:text-blue-400 shadow-xs';
+                btnUsd.className = 'px-3 py-1.5 rounded-md text-xs sm:text-sm font-bold transition-all cursor-pointer text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white';
+                formBadge.textContent = 'Precios en Bolívares (Bs.)';
+                formBadge.className = 'text-xs font-semibold px-2.5 py-1 rounded-full bg-blue-50 dark:bg-blue-950/60 text-blue-700 dark:text-blue-400 border border-blue-200 dark:border-blue-800/60';
+                inputSymbol.textContent = 'Bs.';
+            }
+        }
+
+        // Vista previa en tiempo real mientras se escribe en el formulario
+        function updateLiveInputPreview() {
+            const rawPrice = parseFloat(document.getElementById('mat-price').value) || 0;
+            const rawYield = parseInt(document.getElementById('mat-yield').value, 10) || 0;
+
+            const priceUSD = state.currency === 'USD' ? rawPrice : (rawPrice / state.exchangeRate);
+            const conversionEl = document.getElementById('input-price-conversion');
+            const unitPreviewEl = document.getElementById('input-unit-preview');
+
+            if (rawPrice > 0) {
+                conversionEl.textContent = `Equivale a ${formatSecondary(priceUSD)}`;
+            } else {
+                conversionEl.textContent = state.currency === 'USD' ? 'Equivale a Bs. 0,00' : 'Equivale a $0.00';
+            }
+
+            if (rawPrice > 0 && rawYield > 0) {
+                const unitUSD = priceUSD / rawYield;
+                unitPreviewEl.textContent = `Costo por pieza: ${formatPrimary(unitUSD)}`;
+            } else {
+                unitPreviewEl.textContent = `Costo por pieza: ${state.currency === 'USD' ? '$0.00' : 'Bs. 0,00'}`;
+            }
+        }
+
+        // Agregar nuevo material
+        document.getElementById('material-form').addEventListener('submit', function(e) {
+            e.preventDefault();
+
+            const nameInput = document.getElementById('mat-name');
+            const priceInput = document.getElementById('mat-price');
+            const yieldInput = document.getElementById('mat-yield');
+
+            const name = nameInput.value.trim();
+            const rawPrice = parseFloat(priceInput.value);
+            const yieldCount = parseInt(yieldInput.value, 10);
+
+            if (!name) {
+                showToast('Escribe el nombre del material.', 'error');
+                nameInput.focus();
+                return;
+            }
+            if (isNaN(rawPrice) || rawPrice <= 0) {
+                showToast('Ingresa un precio válido mayor a 0.', 'error');
+                priceInput.focus();
+                return;
+            }
+            if (isNaN(yieldCount) || yieldCount < 1) {
+                showToast('Indica cuántas piezas salen (mínimo 1).', 'error');
+                yieldInput.focus();
+                return;
+            }
+
+            // Convertir siempre a USD internamente para mantener consistencia matemática
+            const priceUSD = state.currency === 'USD' ? rawPrice : (rawPrice / state.exchangeRate);
+
+            state.materials.push({
+                id: generateId(),
+                name,
+                priceUSD,
+                yieldCount
+            });
+
+            saveState();
+            renderAll();
+
+            // Limpiar formulario y enfocar nombre para carga rápida
+            nameInput.value = '';
+            priceInput.value = '';
+            yieldInput.value = '';
+            updateLiveInputPreview();
+            nameInput.focus();
+
+            showToast(`"${name}" agregado a la lista`, 'success');
+        });
+
+        // Eliminar material
+        function deleteMaterial(id) {
+            const mat = state.materials.find(m => m.id === id);
+            state.materials = state.materials.filter(m => m.id !== id);
+            if (state.editingId === id) state.editingId = null;
+            saveState();
+            renderAll();
+            if (mat) showToast(`Material "${mat.name}" eliminado`, 'info');
+        }
+
+        // Activar edición inline de un material
+        function startEditMaterial(id) {
+            state.editingId = id;
+            renderMaterialsList();
+        }
+
+        function cancelEditMaterial() {
+            state.editingId = null;
+            renderMaterialsList();
+        }
+
+        function saveEditMaterial(id) {
+            const nameEl = document.getElementById(`edit-name-${id}`);
+            const priceEl = document.getElementById(`edit-price-${id}`);
+            const yieldEl = document.getElementById(`edit-yield-${id}`);
+
+            const name = nameEl.value.trim();
+            const rawPrice = parseFloat(priceEl.value);
+            const yieldCount = parseInt(yieldEl.value, 10);
+
+            if (!name || isNaN(rawPrice) || rawPrice <= 0 || isNaN(yieldCount) || yieldCount < 1) {
+                showToast('Verifica que los datos editados sean válidos.', 'error');
+                return;
+            }
+
+            const priceUSD = state.currency === 'USD' ? rawPrice : (rawPrice / state.exchangeRate);
+
+            state.materials = state.materials.map(m => 
+                m.id === id ? { ...m, name, priceUSD, yieldCount } : m
+            );
+            state.editingId = null;
+            saveState();
+            renderAll();
+            showToast('Material actualizado', 'success');
+        }
+
+        // Cargar ejemplo práctico
+        function loadSampleData() {
+            state.materials = [
+                { id: generateId(), name: 'Tabla de madera', priceUSD: 20.00, yieldCount: 40 },
+                { id: generateId(), name: 'Bote de pintura', priceUSD: 15.00, yieldCount: 100 },
+                { id: generateId(), name: 'Pliego de lija', priceUSD: 1.50, yieldCount: 15 },
+                { id: generateId(), name: 'Pegamento industrial', priceUSD: 8.00, yieldCount: 80 }
+            ];
+            state.editingId = null;
+            saveState();
+            renderAll();
+            showToast('Ejemplo de taller cargado', 'success');
+        }
+
+        // Limpiar lista con confirmación en 2 pasos (sin window.confirm)
+        function handleClearAll() {
+            const btn = document.getElementById('btn-clear-all');
+            if (!isConfirmingClear) {
+                isConfirmingClear = true;
+                btn.textContent = '¿Seguro? Haz clic de nuevo';
+                btn.classList.remove('bg-rose-50', 'dark:bg-rose-950/60', 'text-rose-600', 'dark:text-rose-400');
+                btn.classList.add('bg-rose-600', 'text-white');
+                
+                clearConfirmTimeout = setTimeout(() => {
+                    resetClearButton();
+                }, 3500);
+            } else {
+                clearTimeout(clearConfirmTimeout);
+                state.materials = [];
+                state.editingId = null;
+                saveState();
+                renderAll();
+                resetClearButton();
+                showToast('Lista de materiales vaciada', 'info');
+            }
+        }
+
+        function resetClearButton() {
+            isConfirmingClear = false;
+            const btn = document.getElementById('btn-clear-all');
+            if (btn) {
+                btn.textContent = 'Limpiar lista';
+                btn.classList.add('bg-rose-50', 'dark:bg-rose-950/60', 'text-rose-600', 'dark:text-rose-400');
+                btn.classList.remove('bg-rose-600', 'text-white');
+            }
+        }
+
+        // ==========================================
+        // 5. CÁLCULOS Y RENDERIZADO PRINCIPAL
+        // ==========================================
+        function calculateMetrics() {
+            let totalUnitCostUSD = 0;
+            let totalInitialInvestmentUSD = 0;
+            let bottleneck = null;
+
+            const enrichedMaterials = state.materials.map(mat => {
+                const unitCostUSD = mat.priceUSD / mat.yieldCount;
+                totalUnitCostUSD += unitCostUSD;
+                totalInitialInvestmentUSD += mat.priceUSD;
+
+                if (!bottleneck || mat.yieldCount < bottleneck.yieldCount) {
+                    bottleneck = mat;
+                }
+
+                return {
+                    ...mat,
+                    unitCostUSD
+                };
+            });
+
+            // Calcular porcentaje de impacto de cada material en el costo unitario
+            enrichedMaterials.forEach(mat => {
+                mat.sharePercent = totalUnitCostUSD > 0 ? (mat.unitCostUSD / totalUnitCostUSD) * 100 : 0;
+            });
+
+            return {
+                enrichedMaterials,
+                totalUnitCostUSD,
+                totalInitialInvestmentUSD,
+                bottleneck
+            };
+        }
+
+        function renderAll() {
+            const metrics = calculateMetrics();
+            renderMaterialsList(metrics);
+            renderSummaryPanel(metrics);
+        }
+
+        function renderMaterialsList(metrics = calculateMetrics()) {
+            const listEl = document.getElementById('materials-list');
+            const countBadge = document.getElementById('materials-count-badge');
+            const clearBtn = document.getElementById('btn-clear-all');
+
+            countBadge.textContent = state.materials.length;
+
+            if (state.materials.length === 0) {
+                clearBtn.classList.add('hidden');
+                listEl.innerHTML = `
+                    <div class="text-center py-10 px-4 border-2 border-dashed border-slate-200 dark:border-slate-800 rounded-xl bg-slate-50/50 dark:bg-slate-950/50">
+                        <svg class="w-10 h-10 text-slate-300 dark:text-slate-600 mx-auto mb-2.5" fill="none" stroke="currentColor" stroke-width="1.5" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M20 7l-8-4-8 4m16 0l-8 4m8-4v10l-8 4m0-10L4 7m8 4v10M4 7v10l8 4"></path>
+                        </svg>
+                        <p class="text-sm font-semibold text-slate-600 dark:text-slate-300">Aún no has agregado materiales</p>
+                        <p class="text-xs text-slate-400 dark:text-slate-500 mt-1 max-w-xs mx-auto">
+                            Añade los insumos arriba o presiona <strong>"Cargar ejemplo"</strong> para ver cómo se calcula el costo por pieza.
+                        </p>
+                    </div>
+                `;
+                return;
+            }
+
+            clearBtn.classList.remove('hidden');
+
+            listEl.innerHTML = metrics.enrichedMaterials.map(mat => {
+                // Modo Edición Inline
+                if (state.editingId === mat.id) {
+                    const currentInputPrice = state.currency === 'USD' 
+                        ? mat.priceUSD.toFixed(2) 
+                        : (mat.priceUSD * state.exchangeRate).toFixed(2);
+
+                    return `
+                        <div class="p-4 rounded-xl border-2 border-emerald-500 bg-emerald-50/30 dark:bg-emerald-950/20 fade-in space-y-3">
+                            <div class="grid grid-cols-1 sm:grid-cols-12 gap-2.5">
+                                <div class="sm:col-span-5">
+                                    <label class="block text-[10px] font-bold uppercase text-slate-500 dark:text-slate-400 mb-1">Material</label>
+                                    <input type="text" id="edit-name-${mat.id}" value="${escapeHTML(mat.name)}" class="w-full px-3 py-1.5 text-sm bg-white dark:bg-slate-950 border border-slate-300 dark:border-slate-700 text-slate-900 dark:text-slate-100 rounded-lg font-medium focus:outline-none focus:border-emerald-600">
+                                </div>
+                                <div class="sm:col-span-4">
+                                    <label class="block text-[10px] font-bold uppercase text-slate-500 dark:text-slate-400 mb-1">Precio (${state.currency === 'USD' ? '$' : 'Bs.'})</label>
+                                    <input type="number" step="0.01" id="edit-price-${mat.id}" value="${currentInputPrice}" class="w-full px-3 py-1.5 text-sm bg-white dark:bg-slate-950 border border-slate-300 dark:border-slate-700 text-slate-900 dark:text-slate-100 rounded-lg font-semibold focus:outline-none focus:border-emerald-600">
+                                </div>
+                                <div class="sm:col-span-3">
+                                    <label class="block text-[10px] font-bold uppercase text-slate-500 dark:text-slate-400 mb-1">Piezas</label>
+                                    <input type="number" step="1" id="edit-yield-${mat.id}" value="${mat.yieldCount}" class="w-full px-3 py-1.5 text-sm bg-white dark:bg-slate-950 border border-slate-300 dark:border-slate-700 text-slate-900 dark:text-slate-100 rounded-lg font-semibold focus:outline-none focus:border-emerald-600">
+                                </div>
+                            </div>
+                            <div class="flex justify-end gap-2">
+                                <button type="button" onclick="cancelEditMaterial()" class="px-3 py-1.5 text-xs font-semibold text-slate-600 dark:text-slate-300 bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg hover:bg-slate-50 dark:hover:bg-slate-700 cursor-pointer">
+                                    Cancelar
+                                </button>
+                                <button type="button" onclick="saveEditMaterial('${mat.id}')" class="px-3 py-1.5 text-xs font-semibold text-white bg-emerald-600 rounded-lg hover:bg-emerald-700 cursor-pointer">
+                                    Guardar cambios
+                                </button>
+                            </div>
+                        </div>
+                    `;
+                }
+
+                // Modo Visualización Normal
+                const isBottleneck = metrics.bottleneck && metrics.bottleneck.id === mat.id && state.materials.length > 1;
+                const pct = Math.round(mat.sharePercent);
+
+                return `
+                    <div class="group p-3.5 sm:p-4 rounded-xl border border-slate-200/90 dark:border-slate-800 hover:border-slate-300 dark:hover:border-slate-700 bg-white dark:bg-slate-950/60 transition-all fade-in">
+                        <div class="flex items-start justify-between gap-3">
+                            <!-- Info Izquierda -->
+                            <div class="min-w-0 flex-1">
+                                <div class="flex items-center gap-2 flex-wrap">
+                                    <h3 class="text-sm sm:text-base font-bold text-slate-900 dark:text-slate-100 truncate">${escapeHTML(mat.name)}</h3>
+                                    ${isBottleneck ? `<span class="text-[10px] font-bold uppercase tracking-wide px-2 py-0.5 rounded-full bg-amber-100 dark:bg-amber-950/70 text-amber-800 dark:text-amber-300 border border-amber-200 dark:border-amber-800/60">Limitante</span>` : ''}
+                                </div>
+                                
+                                <div class="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-slate-500 dark:text-slate-400 mt-1">
+                                    <span>Precio envase/unidad: <strong class="text-slate-700 dark:text-slate-200">${formatPrimary(mat.priceUSD)}</strong></span>
+                                    <span class="text-slate-300 dark:text-slate-700">•</span>
+                                    <span>Rinde: <strong class="text-slate-700 dark:text-slate-200">${mat.yieldCount} ${mat.yieldCount === 1 ? 'pieza' : 'piezas'}</strong></span>
+                                </div>
+                            </div>
+
+                            <!-- Costo Unitario Derecha -->
+                            <div class="text-right shrink-0">
+                                <div class="text-sm sm:text-base font-extrabold text-emerald-700 dark:text-emerald-400">
+                                    ${formatPrimary(mat.unitCostUSD)}
+                                    <span class="text-[10px] font-normal text-slate-400 dark:text-slate-500">/pza</span>
+                                </div>
+                                <div class="text-[11px] text-slate-400 dark:text-slate-500">
+                                    ${formatSecondary(mat.unitCostUSD)}
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Barra de participación + Botones de acción -->
+                        <div class="mt-3 pt-2.5 border-t border-slate-100 dark:border-slate-800/80 flex items-center justify-between gap-4">
+                            <div class="flex-1 flex items-center gap-2.5">
+                                <div class="w-full max-w-[140px] h-1.5 bg-slate-100 dark:bg-slate-800 rounded-full overflow-hidden">
+                                    <div class="h-full bg-emerald-500 rounded-full transition-all duration-300" style="width: ${pct}%"></div>
+                                </div>
+                                <span class="text-[11px] font-semibold text-slate-500 dark:text-slate-400">${pct}% del costo</span>
+                            </div>
+
+                            <div class="flex items-center gap-1">
+                                <button 
+                                    type="button" 
+                                    onclick="startEditMaterial('${mat.id}')"
+                                    title="Editar material"
+                                    class="p-1.5 text-slate-400 dark:text-slate-500 hover:text-slate-700 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 rounded-lg transition-colors cursor-pointer"
+                                >
+                                    <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                                        <path stroke-linecap="round" stroke-linejoin="round" d="M15.232 5.232l3.536 3.536m-2.036-5.036a2.5 2.5 0 113.536 3.536L6.5 21.036H3v-3.572L16.732 3.732z"></path>
+                                    </svg>
+                                </button>
+                                <button 
+                                    type="button" 
+                                    onclick="deleteMaterial('${mat.id}')"
+                                    title="Eliminar material"
+                                    class="p-1.5 text-slate-400 dark:text-slate-500 hover:text-rose-600 dark:hover:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/50 rounded-lg transition-colors cursor-pointer"
+                                >
+                                    <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                                        <path stroke-linecap="round" stroke-linejoin="round" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"></path>
+                                    </svg>
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+                `;
+            }).join('');
+        }
+
+        function renderSummaryPanel(metrics) {
+            const { totalUnitCostUSD, totalInitialInvestmentUSD, bottleneck } = metrics;
+
+            // Costo Unitario Principal
+            document.getElementById('total-unit-primary').textContent = formatPrimary(totalUnitCostUSD);
+            document.getElementById('total-unit-secondary').textContent = `Equivalente: ${formatSecondary(totalUnitCostUSD)}`;
+
+            // Inversión inicial y Cuello de botella
+            document.getElementById('total-initial-investment').textContent = formatPrimary(totalInitialInvestmentUSD);
+
+            const bottleneckPiecesEl = document.getElementById('bottleneck-pieces');
+            const bottleneckNameEl = document.getElementById('bottleneck-name');
+            const bottleneckInsightEl = document.getElementById('bottleneck-insight');
+
+            if (bottleneck) {
+                bottleneckPiecesEl.textContent = `${bottleneck.yieldCount} ${bottleneck.yieldCount === 1 ? 'pieza' : 'piezas'}`;
+                bottleneckNameEl.textContent = `Limitado por: ${bottleneck.name}`;
+
+                if (state.materials.length > 1) {
+                    bottleneckInsightEl.classList.remove('hidden');
+                    bottleneckInsightEl.innerHTML = `
+                        💡 <strong>Dato clave de producción:</strong> Al comprar 1 unidad de cada material (${formatPrimary(totalInitialInvestmentUSD)}), podrás fabricar hasta <strong>${bottleneck.yieldCount} piezas</strong> antes de que se agote <em>${escapeHTML(bottleneck.name)}</em>, quedándote material sobrante de los demás insumos.
+                    `;
+                } else {
+                    bottleneckInsightEl.classList.add('hidden');
+                }
+            } else {
+                bottleneckPiecesEl.textContent = '0 piezas';
+                bottleneckNameEl.textContent = 'Sin materiales aún';
+                bottleneckInsightEl.classList.add('hidden');
+            }
+
+            // Simulador de Venta y Lotes
+            const marginMultiplier = 1 + (state.profitMargin / 100);
+            const suggestedUnitPriceUSD = totalUnitCostUSD * marginMultiplier;
+            const unitProfitUSD = suggestedUnitPriceUSD - totalUnitCostUSD;
+
+            document.getElementById('profit-margin-label').textContent = `${state.profitMargin}%`;
+            document.getElementById('suggested-price-primary').textContent = formatPrimary(suggestedUnitPriceUSD);
+            document.getElementById('suggested-price-secondary').textContent = formatSecondary(suggestedUnitPriceUSD);
+            document.getElementById('unit-profit-badge').textContent = `Ganancia: ${formatPrimary(unitProfitUSD)}`;
+
+            // Lote
+            const qty = Math.max(1, state.batchQty);
+            const batchCostUSD = totalUnitCostUSD * qty;
+            const batchRevenueUSD = suggestedUnitPriceUSD * qty;
+
+            document.getElementById('batch-cost-primary').textContent = formatPrimary(batchCostUSD);
+            document.getElementById('batch-cost-secondary').textContent = formatSecondary(batchCostUSD);
+            document.getElementById('batch-revenue-primary').textContent = formatPrimary(batchRevenueUSD);
+            document.getElementById('batch-revenue-secondary').textContent = formatSecondary(batchRevenueUSD);
+        }
+
+        // ==========================================
+        // 6. COPIAR PRESUPUESTO AL PORTAPAPELES
+        // ==========================================
+        function copySummaryToClipboard() {
+            if (state.materials.length === 0) {
+                showToast('Agrega al menos un material antes de copiar.', 'error');
+                return;
+            }
+
+            const metrics = calculateMetrics();
+            const marginMultiplier = 1 + (state.profitMargin / 100);
+            const suggestedUnitUSD = metrics.totalUnitCostUSD * marginMultiplier;
+
+            let lines = [
+                `📋 *ESTRUCTURA DE COSTOS POR PIEZA*`,
+                `Tasa de cambio: 1$ = ${state.exchangeRate.toFixed(2)} Bs.`,
+                `----------------------------------`
+            ];
+
+            metrics.enrichedMaterials.forEach(m => {
+                lines.push(`• ${m.name}: ${formatPrimary(m.unitCostUSD)}/pza (${formatPrimary(m.priceUSD)} ÷ ${m.yieldCount} pzas)`);
+            });
+
+            lines.push(`----------------------------------`);
+            lines.push(`✅ *COSTO BASE POR PIEZA:* ${formatUSD(metrics.totalUnitCostUSD)} (${formatVES(metrics.totalUnitCostUSD)})`);
+            lines.push(`🏷️ *PRECIO VENTA SUGERIDO (+${state.profitMargin}%):* ${formatUSD(suggestedUnitUSD)} (${formatVES(suggestedUnitUSD)})`);
+            lines.push(`📦 *Inversión kit inicial:* ${formatPrimary(metrics.totalInitialInvestmentUSD)} (Rinde mínimo ${metrics.bottleneck.yieldCount} piezas)`);
+
+            const textToCopy = lines.join('\n');
+
+            // Uso de textarea temporal + document.execCommand('copy') para compatibilidad total en iframes
+            const tempTextArea = document.createElement('textarea');
+            tempTextArea.value = textToCopy;
+            tempTextArea.style.position = 'fixed';
+            tempTextArea.style.left = '-9999px';
+            document.body.appendChild(tempTextArea);
+            tempTextArea.select();
+
+            try {
+                document.execCommand('copy');
+                showToast('¡Resumen copiado al portapapeles!', 'success');
+            } catch (err) {
+                showToast('No se pudo copiar el texto.', 'error');
+            } finally {
+                document.body.removeChild(tempTextArea);
+            }
+        }
+
+        // ==========================================
+        // 7. INICIALIZACIÓN DE LISTENERS
+        // ==========================================
+        window.addEventListener('DOMContentLoaded', () => {
+            loadState();
+            applyTheme();
+
+            // Sincronizar inputs de controles con el estado cargado
+            const rateInput = document.getElementById('exchange-rate-input');
+            const marginRange = document.getElementById('profit-margin-range');
+            const batchInput = document.getElementById('batch-qty-input');
+
+            rateInput.value = state.exchangeRate;
+            marginRange.value = state.profitMargin;
+            batchInput.value = state.batchQty;
+
+            // Eventos en tiempo real
+            rateInput.addEventListener('input', (e) => {
+                const val = parseFloat(e.target.value);
+                if (!isNaN(val) && val > 0) {
+                    state.exchangeRate = val;
+                    saveState();
+                    updateLiveInputPreview();
+                    renderAll();
+                }
+            });
+
+            document.getElementById('mat-price').addEventListener('input', updateLiveInputPreview);
+            document.getElementById('mat-yield').addEventListener('input', updateLiveInputPreview);
+
+            marginRange.addEventListener('input', (e) => {
+                state.profitMargin = parseInt(e.target.value, 10) || 0;
+                saveState();
+                renderSummaryPanel(calculateMetrics());
+            });
+
+            batchInput.addEventListener('input', (e) => {
+                const val = parseInt(e.target.value, 10);
+                state.batchQty = (!isNaN(val) && val >= 1) ? val : 1;
+                saveState();
+                renderSummaryPanel(calculateMetrics());
+            });
+
+            // Renderizado inicial
+            updateCurrencyUI();
+            updateLiveInputPreview();
+            renderAll();
+        });
+    </script>
+</body>
+</html>
